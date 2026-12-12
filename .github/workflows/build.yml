@@ -1,0 +1,116 @@
+name: Build and release
+
+# Se lanza al subir una etiqueta como v1.0, o a mano desde la pestaña Actions.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Libraries
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: The version of the code must be the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          VERSION=$(python -c "import re;print(re.search(r'^VERSION = \"([^\"]+)\"', open('captionai_app.py', encoding='utf-8').read(), re.M).group(1))")
+          ETIQUETA="${GITHUB_REF_NAME#v}"
+          echo "codigo=$VERSION etiqueta=$ETIQUETA"
+          if [ "$VERSION" != "$ETIQUETA" ]; then
+            echo "La version del codigo ($VERSION) no es la de la etiqueta ($ETIQUETA)."
+            echo "Cambia VERSION en captionai_app.py, o sube otra etiqueta."
+            exit 1
+          fi
+
+      - name: Build CaptionAI.exe
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name "CaptionAI" --icon icono.ico
+          --add-data "icono.ico;." --add-data "logo.png;."
+          --add-data "assets/local_ai;assets/local_ai"
+          captionai_app.py
+
+      - name: Build the installer
+        shell: bash
+        run: |
+          cp dist/CaptionAI.exe CaptionAI.exe
+          python -m PyInstaller --noconfirm --clean --onefile --windowed \
+            --name "CaptionAI Setup" --icon icono.ico \
+            --add-data "CaptionAI.exe;." --add-data "icono.ico;." \
+            --add-data "logo.png;." --add-data "README.md;." \
+            instalador.py
+          mkdir -p salida
+          cp dist/CaptionAI.exe salida/CaptionAI.exe
+          cp "dist/CaptionAI Setup.exe" salida/CaptionAI-Setup.exe
+
+      - name: The SHA256 of the two programs
+        shell: bash
+        run: |
+          cd salida
+          sha256sum CaptionAI.exe CaptionAI-Setup.exe | sed 's/ \*/  /' | tee ../SUMAS.txt
+          cat ../SUMAS.txt
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo '![The CaptionAI window](https://raw.githubusercontent.com/Yok333/CaptionAI/main/screenshot.png)'
+            echo
+            echo "CaptionAI ${GITHUB_REF_NAME#v} for Windows."
+            echo
+            echo '**Install:** download CaptionAI-Setup.exe and run it. It puts the app in your own folder, with no administrator, and makes a shortcut. CaptionAI.exe runs the app without installing it.'
+            echo
+            echo '**Windows may say "Windows protected your PC"** the first time, because the program has no digital signature. Press **More info**, then **Run anyway**.'
+            echo
+            echo '**You need** Windows 10 or 11 and a photo. The local AI works with no key and no network, after the 332 MB model.'
+            echo
+            echo '## Check that the file arrived complete (SHA256)'
+            echo
+            echo '| File | SHA256 |'
+            echo '| --- | --- |'
+            while read -r SUMA ARCHIVO; do
+              echo "| $ARCHIVO | \`$SUMA\` |"
+            done < SUMAS.txt
+            echo
+            echo 'In Windows, open the folder where you saved the file and run:'
+            echo
+            echo '```'
+            echo 'certutil -hashfile CaptionAI-Setup.exe SHA256'
+            echo '```'
+            echo
+            echo 'The number must be the same as the table. If it is not, the file arrived broken or someone changed it: download it again.'
+            echo
+            echo "**What is new in this version:** [CHANGELOG.md](https://github.com/Yok333/CaptionAI/blob/main/CHANGELOG.md)."
+            echo
+            echo 'All the notes are in the README: https://github.com/Yok333/CaptionAI'
+          } > notas.md
+          gh release create "$GITHUB_REF_NAME" salida/CaptionAI-Setup.exe salida/CaptionAI.exe \
+            --title "CaptionAI ${GITHUB_REF_NAME#v}" --notes-file notas.md
+
+      - name: Keep the programs
+        uses: actions/upload-artifact@v4
+        with:
+          name: captionai-windows
+          path: salida/*.exe
