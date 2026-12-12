@@ -4,4 +4,5 @@ build/
 dist/
 *.spec
 *.exe
+!assets/local_ai/llama-server.exe
 datos/
