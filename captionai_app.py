@@ -34,7 +34,7 @@ from captionai.local_ai import MODEL_NAME, local_ai
 from captionai.storage import HistoryStore
 
 APP = "CaptionAI"
-VERSION = "1.0"
+VERSION = "1.1"
 
 FONDO = "#07070f"
 TARJETA = "#0d1330"

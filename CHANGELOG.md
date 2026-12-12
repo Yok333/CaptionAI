@@ -3,6 +3,14 @@
 What changed in each version of CaptionAI. The app shows its version at the top
 of the window.
 
+## 1.1 — 2026-12-12
+
+- The local AI works: `llama-server.exe` was missing from the package, so
+  the window said "the server is not in this copy". It is in the package
+  now.
+- New screenshot of the window, with a photo, three captions and the
+  hashtags.
+
 ## 1.0 — 2026-12-12
 
 - First version as its own program, with its own window, icon and installer.

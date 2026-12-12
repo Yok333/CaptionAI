@@ -17,7 +17,7 @@ import winreg
 from pathlib import Path
 
 APP = "CaptionAI"
-VERSION = "1.0"
+VERSION = "1.1"
 EXE_APP = "CaptionAI.exe"
 EXE_QUITAR = "Uninstall CaptionAI.exe"
 ARCHIVOS = ("CaptionAI.exe", "icono.ico", "README.md", "LICENSE")
